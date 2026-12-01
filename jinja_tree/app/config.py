@@ -30,9 +30,6 @@ def make_default_context_plugins() -> list[str]:
 class Config(DataClassJsonMixin):
     # Global config
     extra_search_paths: list[str] = field(default_factory=list)
-    add_root_dir_to_search_path: bool = True
-    add_cwd_to_search_path: bool = True
-    add_processed_file_dir_to_search_path: bool = False
     jinja_extensions: list[str] = field(default_factory=list)
     strict_undefined: bool = True
     root_dir: str = field(default_factory=os.getcwd)

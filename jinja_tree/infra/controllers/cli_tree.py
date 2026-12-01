@@ -6,8 +6,6 @@ from jinja_tree.app.context import ContextService
 from jinja_tree.app.jinja import JinjaService
 from jinja_tree.app.jinja_tree import JinjaTreeService
 from jinja_tree.infra.controllers.cli_common import (
-    AddCwdDirToSearchPathType,
-    AddRootDirToSearchPathType,
     BlankRunType,
     ConfigFileType,
     ContextPluginsType,
@@ -37,8 +35,6 @@ def tree(
     log_level: LogLevelType = "INFO",
     verbose: VerboseType = False,
     extra_search_path: ExtraSearchPathsType = None,
-    add_cwd_to_search_path: AddCwdDirToSearchPathType = None,
-    add_root_dir_to_search_path: AddRootDirToSearchPathType = None,
     jinja_extension: ExtensionType = None,
     context_plugin: ContextPluginsType = None,
     strict_undefined: StrictUndefinedType = None,
@@ -52,8 +48,6 @@ def tree(
     config = get_config(
         config_file_path=config_file,
         extra_search_path=extra_search_path,
-        add_cwd_to_search_path=add_cwd_to_search_path,
-        add_root_dir_to_search_path=add_root_dir_to_search_path,
         jinja_extension=jinja_extension,
         strict_undefined=strict_undefined,
         context_plugins=context_plugin,

@@ -8,15 +8,6 @@
 # Search paths to jinja"
 extra_search_paths = []
 
-# Add root dir to search path (if true)
-add_root_dir_to_search_path = {{ default_config.add_root_dir_to_search_path|lower }}
-
-# Add current working dir (CWD at script start) to search path (if true)
-add_cwd_to_search_path = {{ default_config.add_cwd_to_search_path|lower }}
-
-# Add processed file dir to search path (if true)
-add_processed_file_dir_to_search_path = {{ default_config.add_processed_file_dir_to_search_path|lower }}
-
 # Crash when templates use undefined variables (if true)
 strict_undefined = {{ default_config.strict_undefined|lower }}
 

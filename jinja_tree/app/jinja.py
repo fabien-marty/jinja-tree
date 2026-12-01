@@ -44,10 +44,6 @@ class JinjaService:
         """
         loader1 = DictLoader({self.template_name: content})
         paths = []
-        if self.config.add_root_dir_to_search_path:
-            paths.append(self.config.root_dir)
-        if self.config.add_processed_file_dir_to_search_path:
-            paths.append(os.getcwd())
         if self.config.extra_search_paths:
             paths = paths + [str(x) for x in self.config.extra_search_paths]
         loader2 = FileSystemLoader(paths, followlinks=True)

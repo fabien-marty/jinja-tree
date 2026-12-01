@@ -7,7 +7,6 @@ from jinja_tree.app import dump
 from jinja_tree.app.context import ContextService
 from jinja_tree.app.jinja import JinjaService
 from jinja_tree.infra.controllers.cli_common import (
-    AddCwdDirToSearchPathType,
     ConfigFileType,
     ContextPluginsType,
     DisableEmbeddedExtensionsType,
@@ -31,7 +30,6 @@ def pipe(
     log_level: LogLevelType = "INFO",
     verbose: VerboseType = False,
     extra_search_path: ExtraSearchPathsType = None,
-    add_cwd_to_search_path: AddCwdDirToSearchPathType = None,
     jinja_extension: ExtensionType = None,
     context_plugin: ContextPluginsType = None,
     strict_undefined: StrictUndefinedType = None,
@@ -45,7 +43,6 @@ def pipe(
         config_file_path=config_file,
         extra_search_path=extra_search_path,
         context_plugins=context_plugin,
-        add_cwd_to_search_path=add_cwd_to_search_path,
         jinja_extension=jinja_extension,
         strict_undefined=strict_undefined,
         disable_embedded_jinja_extensions=disable_embedded_jinja_extensions,
