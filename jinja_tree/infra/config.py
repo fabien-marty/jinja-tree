@@ -1,45 +1,25 @@
 import os
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
+import jinja2
 from dataclasses_json import DataClassJsonMixin, Undefined
 
-def make_default_context_plugins() -> list[str]:
-    return [
-        "jinja_tree.infra.adapters.context.TOMLContextAdapter",
-        "jinja_tree.infra.adapters.context.ConfigurationContextAdapter",
-        "jinja_tree.infra.adapters.context.EnvContextAdapter",
-        "jinja_tree.infra.adapters.context.DotEnvContextAdapter",
-    ]
-
-
-ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES: list[str] = []
-DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH = ".env"
-DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES: list[str] = []
-
-
-REPLACE_DEFAULT = True
-DELETE_ORIGINAL_DEFAULT = False
-
-
-@dataclass
-class EnvContextConfig(DataClassJsonMixin):
-    ignores: list[str] = field(
-        default_factory=lambda: list(ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES)
-    )
-    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
-
-
-@dataclass
-class DotEnvContextConfig(DataClassJsonMixin):
-    path: str = DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH
-    ignores: list[str] = field(
-        default_factory=lambda: list(DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES)
-    )
-    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
-
-    def __post_init__(self):
-        self.path = os.path.abspath(self.path)
+from jinja_tree.app.context import (
+    load_dotenv_context,
+    load_env_context,
+    load_toml_context,
+)
+from jinja_tree.app.renderer import (
+    DEFAULT_GENERATED_COMMENT,
+    DEFAULT_IGNORE_DIRNAMES,
+    DEFAULT_IGNORE_FILENAMES,
+    DEFAULT_SUFFIXES,
+    Renderer,
+    default_environment,
+)
 
 
 @dataclass
@@ -53,89 +33,94 @@ class TOMLContextConfig(DataClassJsonMixin):
     )
     dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
 
-    def __post_init__(self):
-        self.paths = [os.path.abspath(x) for x in self.paths]
+
+@dataclass
+class EnvContextConfig(DataClassJsonMixin):
+    ignores: list[str] = field(default_factory=list)
+    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
 
 
-class ConfigurationContextAdapter(ContextPort):
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        self.config = config
-        self.plugin_config = plugin_config
+@dataclass
+class DotEnvContextConfig(DataClassJsonMixin):
+    path: str = ".env"
+    ignores: list[str] = field(default_factory=list)
+    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
 
-    def get_context(self) -> dict[str, Any]:
-        return self.plugin_config
+
+# Name of a context source (and of its [context.<name>] section) => loader.
+CONTEXT_SOURCES: dict[str, Callable[[Mapping[str, Any]], Mapping[str, Any]]] = {
+    "toml": lambda c: load_toml_context(TOMLContextConfig.from_dict(c).paths),
+    "config": lambda c: c,
+    "env": lambda c: load_env_context(EnvContextConfig.from_dict(c).ignores),
+    "dotenv": lambda c: load_dotenv_context(
+        (x := DotEnvContextConfig.from_dict(c)).path, x.ignores
+    ),
+}
+# The sections with a fixed set of keys ([context.config] holds the variables).
+CONTEXT_CONFIGS: dict[str, type[DataClassJsonMixin]] = {
+    "toml": TOMLContextConfig,
+    "env": EnvContextConfig,
+    "dotenv": DotEnvContextConfig,
+}
 
 
 @dataclass
 class Config(DataClassJsonMixin):
-    # Global config
+    root_dir: str = field(default_factory=os.getcwd)
     extra_search_paths: list[str] = field(default_factory=list)
     jinja_extensions: list[str] = field(default_factory=list)
-    strict_undefined: bool = True
-    root_dir: str = field(default_factory=os.getcwd)
     disable_embedded_jinja_extensions: bool = False
+    strict_undefined: bool = True
+    suffixes: list[str] = field(default_factory=lambda: list(DEFAULT_SUFFIXES))
+    ignore_filenames: list[str] = field(
+        default_factory=lambda: list(DEFAULT_IGNORE_FILENAMES)
+    )
+    ignore_dirnames: list[str] = field(
+        default_factory=lambda: list(DEFAULT_IGNORE_DIRNAMES)
+    )
+    replace: bool = True
+    delete_original: bool = False
+    context_sources: list[str] = field(
+        default_factory=lambda: ["toml", "config", "env", "dotenv"]
+    )
+    context_generated_comment_line1: str = DEFAULT_GENERATED_COMMENT[0]
+    context_generated_comment_line2: str = DEFAULT_GENERATED_COMMENT[1]
     verbose: bool = False
     log_level: str = "INFO"
-    context_plugins: list[str] = field(default_factory=make_default_context_plugins)
 
-    context_plugins_configs: dict[str, dict[str, Any]] = field(
-        init=False, default_factory=dict
-    )
+    # The [context.<source>] sections of the configuration file.
+    context_configs: dict[str, dict[str, Any]] = field(init=False, default_factory=dict)
 
     dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
 
     def __post_init__(self):
-        # replaces paths by absolute paths
-        self.root_dir = os.path.abspath(self.root_dir)
-        self.extra_search_paths = [os.path.abspath(x) for x in self.extra_search_paths]
+        unknown = set(self.context_sources) - set(CONTEXT_SOURCES)
+        if unknown:
+            raise ValueError(
+                f"unknown context sources: {sorted(unknown)} (known: {list(CONTEXT_SOURCES)})"
+            )
 
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        self.config = config
-        self.plugin_config = plugin_config
-        self.extensions = plugin_config.get("extensions", DEFAULT_EXTENSIONS)
-        self.filename_ignores = plugin_config.get(
-            "filename_ignores", FILENAME_IGNORES_DEFAULT
+    def make_renderer(self) -> Renderer:
+        environment = default_environment(
+            self.extra_search_paths,
+            self.jinja_extensions,
+            embedded_extensions=not self.disable_embedded_jinja_extensions,
+            undefined=jinja2.StrictUndefined
+            if self.strict_undefined
+            else jinja2.Undefined,
         )
-        self.dirname_ignores = plugin_config.get(
-            "dirname_ignores", DIRNAME_IGNORES_DEFAULT
+        return Renderer(
+            Path(self.root_dir),
+            environment,
+            (
+                self.context_generated_comment_line1,
+                self.context_generated_comment_line2,
+            ),
         )
-        self.replace = plugin_config.get("replace", REPLACE_DEFAULT)
-        self.delete_original = plugin_config.get(
-            "delete_original", DELETE_ORIGINAL_DEFAULT
-        )
 
-
-class ContextService:
-    """This service is responsible for retrieving the Jinja context to apply.
-
-    It's a kind of proxy object on ContextPort adapters to factorize some common logic.
-
-    Attributes:
-        config: The configuration object.
-        adapters: The ContextPort adapters to use.
-
-    """
-
-    def __init__(self, config: Config, adapters: list[ContextPort]):
-        self.config = config
-        self.adapters = adapters
-        self.comment_line1_template = self.config.context_generated_comment_line1
-        self.comment_line2_template = self.config.context_generated_comment_line2
-        if self.config.verbose:
-            dump("initial context", self.get_context())
-
-    def get_context(self, absolute_path: str | None = None) -> dict[str, Any]:
-        """
-        Retrieve the Jinja context to apply.
-
-        Note: it can depends on the current working directory (CWD).
-
-        Returns:
-            The context dictionary.
-
-        """
+    def load_context(self) -> dict[str, Any]:
+        """Merge the context sources, in order: later sources win."""
         res: dict[str, Any] = {}
-        for adapter in self.adapters:
-            res = {**res, **adapter.get_context()}
-        self.add_extra_keys_to_context(res, absolute_path=absolute_path)
+        for name in self.context_sources:
+            res = {**res, **CONTEXT_SOURCES[name](self.context_configs.get(name, {}))}
         return res
