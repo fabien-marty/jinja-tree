@@ -51,15 +51,6 @@ def test_toml_file_empty_config():
     assert x.get_context() == {}
 
 
-def test_toml_file_backward_compat_path():
-    """Test backward compatibility: old singular 'path' field should still work."""
-    config = Config()
-    x = TOMLContextAdapter(
-        config, {"path": os.path.join(SCRIPT_DIR, "data", "foo.toml")}
-    )
-    assert x.get_context() == {"key1": "value1", "key2": "value2"}
-
-
 def test_deep_merge_nested_dicts():
     base = {"a": 1, "nested": {"x": 10, "y": 20}}
     override = {"b": 2, "nested": {"y": 99, "z": 30}}

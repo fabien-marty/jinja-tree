@@ -87,15 +87,9 @@ class TOMLContextConfig(DataClassJsonMixin):
             if x.strip()
         ]
     )
-    path: str = field(
-        default_factory=lambda: os.environ.get("JINJA_TREE_TOML_CONTEXT_PATH", "")
-    )  # deprecated, use paths instead (kept for backward compatibility)
     dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
 
     def __post_init__(self):
-        if not self.paths and self.path:
-            # backward compatibility with old config files using singular "path"
-            self.paths = [self.path]
         self.paths = [os.path.abspath(x) for x in self.paths]
 
 
