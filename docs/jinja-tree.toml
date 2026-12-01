@@ -17,9 +17,6 @@ add_cwd_to_search_path = true
 # Add processed file dir to search path (if true)
 add_processed_file_dir_to_search_path = false
 
-# Change working directory when tree walking (if true)
-change_cwd = true
-
 # Crash when templates use undefined variables (if true)
 strict_undefined = true
 

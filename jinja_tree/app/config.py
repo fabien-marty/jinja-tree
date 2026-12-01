@@ -33,7 +33,6 @@ class Config(DataClassJsonMixin):
     add_root_dir_to_search_path: bool = True
     add_cwd_to_search_path: bool = True
     add_processed_file_dir_to_search_path: bool = False
-    change_cwd: bool = True
     jinja_extensions: list[str] = field(default_factory=list)
     strict_undefined: bool = True
     root_dir: str = field(default_factory=os.getcwd)

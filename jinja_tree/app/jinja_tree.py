@@ -91,13 +91,7 @@ class JinjaTreeService:
         if self.config.verbose:
             logger.debug(msg, **kwargs)
 
-    def chdir(self, dirpath: str):
-        self.trace("Changing working directory", new_path=dirpath)
-        os.chdir(dirpath)
-
     def do_process_action(self, action: ProcessFileAction):
-        if self.config.change_cwd:
-            self.chdir(action.dirpath)
         content = get_source_content(action.source_absolute_path)
         logger.debug(
             "Processing a file",
