@@ -21,3 +21,67 @@ def test_stdin(fake_env):
     assert result.exit_code == 0
     assert result.stdout == "FOOBAR\n"
 
+
+def write_config(tmp_path, general=""):
+    path = tmp_path / "config.toml"
+    path.write_text(f'[general]\n{general}\n[context.config]\nname = "world"\n')
+    return str(path)
+
+
+def test_tree_writes_targets_next_to_templates(tmp_path):
+    root = tmp_path / "root"
+    (root / "sub").mkdir(parents=True)
+    (root / "sub" / "a.txt.template").write_text("Hello {{ name }}")
+
+    result = runner.invoke(
+        app_tree, ["--config-file", write_config(tmp_path), str(root)]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert (root / "sub" / "a.txt").read_text() == "Hello world"
+    assert (root / "sub" / "a.txt.template").exists()
+
+
+def test_tree_delete_original(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "a.txt.template").write_text("Hello {{ name }}")
+
+    result = runner.invoke(
+        app_tree,
+        ["--config-file", write_config(tmp_path, "delete_original = true"), str(root)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert (root / "a.txt").read_text() == "Hello world"
+    assert not (root / "a.txt.template").exists()
+
+
+def test_tree_replace_false_keeps_existing_targets(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "a.txt.template").write_text("Hello {{ name }}")
+    (root / "a.txt").write_text("existing")
+
+    result = runner.invoke(
+        app_tree,
+        ["--config-file", write_config(tmp_path, "replace = false"), str(root)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert (root / "a.txt").read_text() == "existing"
+
+
+def test_tree_blank_run_writes_nothing(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "a.txt.template").write_text("Hello {{ name }}")
+
+    result = runner.invoke(
+        app_tree,
+        ["--blank-run", "--config-file", write_config(tmp_path), str(root)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Hello world" in result.stdout
+    assert not (root / "a.txt").exists()

@@ -5,6 +5,7 @@ import pytest
 
 from jinja_tree import (
     deep_merge,
+    load_dotenv_context,
     load_env_context,
     load_toml_context,
 )
@@ -25,6 +26,15 @@ def test_env(fake_env):
     assert load_env_context(["*"]) == {}
 
 
+def test_dotenv(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text("FOO=1\nBAR=2\n")
+
+    assert load_dotenv_context(path, ["F*"]) == {"BAR": "2"}
+    assert load_dotenv_context(tmp_path / "missing") == {}
+    assert load_dotenv_context("") == {}
+
+
 def test_toml_file():
     assert load_toml_context([DATA_DIR / "foo.toml"]) == {
         "key1": "value1",
@@ -34,6 +44,11 @@ def test_toml_file():
 
 def test_toml_no_file():
     assert load_toml_context([]) == {}
+
+
+def test_toml_missing_file(tmp_path):
+    with pytest.raises(Exception, match="Failed to read"):
+        load_toml_context([tmp_path / "missing.toml"])
 
 
 def test_deep_merge_nested_dicts():
