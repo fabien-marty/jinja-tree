@@ -28,10 +28,6 @@ class EnvContextAdapter(ContextPort):
         self.config = config
         self.plugin_config = EnvContextConfig.from_dict(plugin_config)
 
-    @classmethod
-    def get_config_name(cls) -> str:
-        return "env"
-
     def get_context(self) -> dict[str, Any]:
         if self.plugin_config.ignores == ["*"]:
             return {}
@@ -59,10 +55,6 @@ class DotEnvContextAdapter(ContextPort):
         self.config = config
         self.plugin_config = DotEnvContextConfig.from_dict(plugin_config)
 
-    @classmethod
-    def get_config_name(cls) -> str:
-        return "dotenv"
-
     def get_context(self) -> dict[str, Any]:
         if not self.plugin_config.path:
             return {}
@@ -81,10 +73,6 @@ class ConfigurationContextAdapter(ContextPort):
     def __init__(self, config: Config, plugin_config: dict[str, Any]):
         self.config = config
         self.plugin_config = plugin_config
-
-    @classmethod
-    def get_config_name(cls) -> str:
-        return "config"
 
     def get_context(self) -> dict[str, Any]:
         return self.plugin_config
@@ -131,10 +119,6 @@ class TOMLContextAdapter(ContextPort):
     def __init__(self, config: Config, plugin_config: dict[str, Any]):
         self.config = config
         self.plugin_config = TOMLContextConfig.from_dict(plugin_config)
-
-    @classmethod
-    def get_config_name(cls) -> str:
-        return "toml"
 
     def _get_context_single_path(self, path: str) -> dict[str, Any]:
         try:

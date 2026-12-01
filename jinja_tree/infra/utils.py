@@ -1,7 +1,6 @@
 import fnmatch
 import os
 import sys
-from importlib import import_module
 
 import dataclasses_json
 import stlog
@@ -10,38 +9,10 @@ import tomli
 from jinja_tree.app.config import (
     Config,
 )
-from jinja_tree.app.context import ContextPort
 
 SYSTEM_CONFIG_PATH = "/etc/jinja-tree.toml"
 
 logger = stlog.getLogger("jinja_tree")
-
-
-def import_class_from_string(class_path: str) -> type:
-    module_name, _, class_name = class_path.rpartition(".")
-    klass = getattr(import_module(module_name), class_name)
-    return klass
-
-
-def make_context_adapter_from_config(klass, config: Config) -> ContextPort:
-    config_name = klass.get_config_name()
-    plugin_config = config.context_plugins_configs.get(config_name, {})
-    return klass(config, plugin_config)
-
-
-def make_context_adapters_from_config(config: Config) -> list[ContextPort]:
-    res: list[ContextPort] = []
-    for class_path in config.context_plugins:
-        context_adapter_class = import_class_from_string(class_path)
-        context_adapter = make_context_adapter_from_config(
-            context_adapter_class, config
-        )
-        if not isinstance(context_adapter, ContextPort):
-            raise Exception(
-                f"the class pointed by {class_path} does not implement ContextPort interface"
-            )
-        res.append(context_adapter)
-    return res
 
 
 def get_config_file_path(

@@ -1,60 +1,11 @@
 import datetime
 import os
-from abc import ABC, abstractmethod
 from typing import Any
 
 from jinja2 import Template
 
 from jinja_tree.app import dump
 from jinja_tree.app.config import Config
-
-
-class ContextPort(ABC):
-    """This is the abstract interface for ContextPort adapters."""
-
-    @abstractmethod
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        """
-        Construct a new ContextPort object given a configuration object
-        and a plugin configuration dict.
-
-        Args:
-            config (Config): The configuration object.
-            plugin_config (Dict[str, Any]): The plugin configuration dict.
-
-        """
-        pass
-
-    @abstractmethod
-    def get_context(self) -> dict[str, Any]:
-        """
-        Retrieve the Jinja context to apply.
-
-        Note: it can depends on the current working directory (CWD).
-
-        Returns:
-            The context dictionary.
-
-        """
-        pass
-
-    @classmethod
-    @abstractmethod
-    def get_config_name(cls) -> str:
-        """
-        Return the name of the configuration object.
-
-        For example, if we return "foo", it means that the configuration in the TOML file
-        is located under:
-
-        [context.foo]
-        # ... some configuration ...
-
-        Returns:
-            The name of the configuration object.
-
-        """
-        pass
 
 
 def make_generated_comment(

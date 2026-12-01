@@ -2,23 +2,13 @@ import os
 
 import pytest
 
-from jinja_tree.app.config import Config
-from jinja_tree.app.context import ContextPort
 from jinja_tree.infra.utils import (
     get_config_file_path,
     is_fnmatch_ignored,
-    make_context_adapters_from_config,
 )
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(SCRIPT_DIR, "data")
-
-
-def test_make_context_adapters_from_config():
-    adapters = make_context_adapters_from_config(config=Config())
-    assert adapters
-    for adapter in adapters:
-        assert isinstance(adapter, ContextPort)
 
 
 @pytest.fixture
