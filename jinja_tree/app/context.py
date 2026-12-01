@@ -1,82 +1,62 @@
-import datetime
+"""Load template variables from TOML files, dotenv files and the environment."""
+
 import os
+from collections.abc import Iterable, Mapping
+from fnmatch import fnmatch
 from typing import Any
 
-from jinja2 import Template
-
-from jinja_tree.app import dump
-from jinja_tree.app.config import Config
+import tomli
+from dotenv import dotenv_values
 
 
-class EnvContextAdapter(ContextPort):
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        self.config = config
-        self.plugin_config = EnvContextConfig.from_dict(plugin_config)
-
-    def get_context(self) -> dict[str, Any]:
-        if self.plugin_config.ignores == ["*"]:
-            return {}
-        return {
-            x: y
-            for x, y in os.environ.items()
-            if not is_fnmatch_ignored(x, self.plugin_config.ignores)
-        }
-
-
-class DotEnvContextAdapter(ContextPort):
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        self.config = config
-        self.plugin_config = DotEnvContextConfig.from_dict(plugin_config)
-
-    def get_context(self) -> dict[str, Any]:
-        if not self.plugin_config.path:
-            return {}
-        if not os.path.isfile(self.plugin_config.path):
-            return {}
-        if self.plugin_config.ignores == ["*"]:
-            return {}
-        return {
-            x: y
-            for x, y in dotenv_values(self.plugin_config.path).items()
-            if not is_fnmatch_ignored(x, self.plugin_config.ignores)
-        }
-
-
-def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
-    """Recursively merge override into base, returning a new dict.
-
-    When both base and override have a dict value for the same key,
-    the dicts are merged recursively instead of the override replacing
-    the entire base value.
-    """
+def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    """Merge `override` into a copy of `base`, merging nested dicts recursively."""
     result = dict(base)
     for key, value in override.items():
         if key in result and isinstance(result[key], dict) and isinstance(value, dict):
-            result[key] = _deep_merge(result[key], value)
+            result[key] = deep_merge(result[key], value)
         else:
             result[key] = value
     return result
 
 
-class TOMLContextAdapter(ContextPort):
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        self.config = config
-        self.plugin_config = TOMLContextConfig.from_dict(plugin_config)
+def load_toml_context(paths: Iterable[str | os.PathLike[str]]) -> dict[str, Any]:
+    """Read TOML files and deep-merge them, later files winning.
 
-    def _get_context_single_path(self, path: str) -> dict[str, Any]:
+    Raises:
+        Exception: A file can't be read or parsed.
+    """
+    res: dict[str, Any] = {}
+    for path in paths:
         try:
             with open(path) as f:
                 content = f.read()
         except Exception:
             raise Exception(f"Failed to read {path}")
         try:
-            return tomli.loads(content)
+            res = deep_merge(res, tomli.loads(content))
         except Exception:
             raise Exception(f"Failed to parse {path}")
+    return res
 
-    def get_context(self) -> dict[str, Any]:
-        res: dict[str, Any] = {}
-        for path in self.plugin_config.paths:
-            if path:
-                res = _deep_merge(res, self._get_context_single_path(path))
-        return res
+
+def load_dotenv_context(
+    path: str | os.PathLike[str], ignores: Iterable[str] = ()
+) -> dict[str, Any]:
+    """Read a dotenv file, skipping names matching an fnmatch pattern of `ignores`.
+
+    A missing file (or an empty path) gives an empty context.
+    """
+    if not path or not os.path.isfile(path):
+        return {}
+    return _without(dotenv_values(path), ignores)
+
+
+def load_env_context(ignores: Iterable[str] = ()) -> dict[str, Any]:
+    """Read the environment, skipping names matching an fnmatch pattern of `ignores`."""
+    return _without(os.environ, ignores)
+
+
+def _without(values: Mapping[str, Any], ignores: Iterable[str]) -> dict[str, Any]:
+    ignores = tuple(ignores)
+    return {x: y for x, y in values.items() if not any(fnmatch(x, i) for i in ignores)}
