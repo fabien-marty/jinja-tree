@@ -60,20 +60,6 @@ def get_config_file_path(
     return get_config_file_path(cwd=parent_path)
 
 
-def is_fnmatch_ignored(key: str, ignores: list[str]) -> bool:
-    """
-    Check if the given key matches any of the patterns in the ignores list using fnmatch.
-
-    Args:
-        key: The key to check.
-        ignores: The list of patterns to ignore.
-
-    Returns:
-        True if the key matches any of the patterns, False otherwise.
-    """
-    return any(fnmatch.fnmatch(key, x) for x in ignores)
-
-
 def setup_logger(log_level: str | None = None):
     if log_level is None:
         log_level = "INFO"
