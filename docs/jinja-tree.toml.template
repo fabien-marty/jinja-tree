@@ -5,7 +5,7 @@
 
 [general]
 
-# Search paths to jinja"
+# Search paths to jinja, for includes (searched after the root directory)
 extra_search_paths = []
 
 # Crash when templates use undefined variables (if true)
@@ -19,13 +19,31 @@ strict_undefined = {{ default_config.strict_undefined|lower }}
 disable_embedded_jinja_extensions = {{ default_config.disable_embedded_jinja_extensions|lower }}
 
 # Jinja extensions to add (full paths)
-# Notes: 
+# Notes:
 # - jinja-tree provides embedded extensions which will be added automatically to this list
 # - you can disable embedded extensions with 'disable_embedded_jinja_extensions = true'
 jinja_extensions = []
 
-# Context plugin full classpaths
-context_plugins = [{{ default_config.context_plugins|map('double_quotes')|join(', ') }}]
+# Suffixes of the files to process (the longest matching one is removed to get the target file)
+# Example: [".j2", ".jinja2", ".template"]
+suffixes = [{{ default_config.suffixes|map('double_quotes')|join(', ') }}]
+
+# Filename patterns to ignore (fnmatch patterns to match against basename only)
+ignore_filenames = [{{ default_config.ignore_filenames|map('double_quotes')|join(', ') }}]
+
+# Dirname patterns to ignore recursively (fnmatch patterns to match against dirname only,
+# the root directory itself is never ignored)
+ignore_dirnames = [{{ default_config.ignore_dirnames|map('double_quotes')|join(', ') }}]
+
+# Replace target files if they already exist (if true)
+replace = {{ default_config.replace|lower }}
+
+# Delete original (template) file after processing (if true)
+delete_original = {{ default_config.delete_original|lower }}
+
+# Context sources, merged in this order (if two sources provide the same variable, the latest wins)
+# Available sources: {{ context_sources|join(', ') }} (see the [context.<source>] sections below)
+context_sources = [{{ default_config.context_sources|map('double_quotes')|join(', ') }}]
 
 # Generated comment template: line1 for context
 # Available placeholders: {% raw %}{{utcnow}}, {{absolute_path}}, {{dirname}}, {{basename}}, {{relative_filepath}}{% endraw %}
@@ -37,58 +55,36 @@ context_generated_comment_line2 = "{{default_config.context_generated_comment_li
 
 
 ######################################
-### Context plugins configurations ###
+### Context sources configurations ###
 ######################################
 [context.env]
 
 # Fnmatch patterns (for environment variable names) to ignore
 # Example: ["FOO*", "*BAR"]  for ignoring all env var starting with FOO or ending with BAR
-ignores = [{{ ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES|map('double_quotes')|join(', ') }}]
+ignores = [{{ default_env_config.ignores|map('double_quotes')|join(', ') }}]
 
 [context.dotenv]
 
-# dotenv file path (absolute or relative), if set to an empty string (""), dotenv support is disabled 
-path = "{{ DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH }}"
+# dotenv file path (absolute or relative), if set to an empty string (""), dotenv support is disabled
+path = "{{ default_dotenv_config.path }}"
 
 # Fnmatch patterns (for dotenv variable names) to ignore
 # Example: ["FOO*", "*BAR"]  for ignoring all dotenv var starting with FOO or ending with BAR
-ignores = [{{ DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES|map('double_quotes')|join(', ') }}]
+ignores = [{{ default_dotenv_config.ignores|map('double_quotes')|join(', ') }}]
 
 [context.config]
 
-# With the ConfigurationContextAdapter plugin, you can add key/values below, they will be available in Jinja2 context
+# You can add key/values below, they will be available in Jinja2 context
 
 # [...]
 
 [context.toml]
 
-# paths to the toml files to load as context (list of absolute or relative paths)
+# paths to the toml files to load as context (list of absolute or relative paths),
+# deep-merged in this order (tables are merged, other values of later files win)
 # If empty:
 # - we will use the content of the JINJA_TREE_TOML_CONTEXT_PATHS env var (comma-separated) as paths
 # - if empty, the toml context will not be available (but no error will be raised)
 #
-# If not empty (or set by JINJA_TREE_TOML_CONTEXT_PATHS env var), if a file does not exist,
-# or if it is not a valid toml file, an error will be raised.
+# If a file does not exist, or if it is not a valid toml file, an error will be raised.
 paths = []
-
-
-##########################################  
-### File-action plugins configurations ###
-##########################################
-[action.extension]
-
-# File extensions to process
-# Example: [".j2", ".jinja2", ".template"] for processing all files ending with .j2, .jinja2 or .template
-extensions = [{{ DEFAULT_EXTENSIONS|map('double_quotes')|join(', ') }}]
-
-# Filename patterns to ignore (fnmatch patterns to match against basename only)
-filename_ignores = [ {{ FILENAME_IGNORES_DEFAULT|map('double_quotes')|join(', ') }} ]
-
-# Dirname patterns to ignore recursively (fnmatch patterns to match against dirname only)
-dirname_ignores =  [ {{ DIRNAME_IGNORES_DEFAULT|map('double_quotes')|join(', ') }} ]
-
-# Replace target files if they already exist (if true)
-replace = {{ REPLACE_DEFAULT|lower }}
-
-# Delete original (template) file after processing (if true)
-delete_original = {{ DELETE_ORIGINAL_DEFAULT|lower }}

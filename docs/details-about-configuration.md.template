@@ -10,7 +10,7 @@ You have two options to configure the `jinja-tree`:
 > [!IMPORTANT]
 > CLI options have higher priority than configuration file.
 >
-> But there are only CLI options for "general" configuration (not for "plugin specific" configuration). **So you have more options in the configuration file**
+> But there are only CLI options for some "general" configuration keys (not for context sources configuration). **So you have more options in the configuration file**
 
 ## CLI options
 

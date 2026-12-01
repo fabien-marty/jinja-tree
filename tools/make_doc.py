@@ -1,36 +1,34 @@
-import inspect
-from typing import Any, Dict
+"""Render the documentation of this repository (`make doc`).
 
-from jinja_tree.app.config import EMBEDDED_EXTENSIONS, Config
-from jinja_tree.infra.adapters.action import (
-    DEFAULT_EXTENSIONS,
-    DELETE_ORIGINAL_DEFAULT,
-    DIRNAME_IGNORES_DEFAULT,
-    FILENAME_IGNORES_DEFAULT,
-    REPLACE_DEFAULT,
+The templates also need default values read from the code: they are added to the
+context here, with Python, on top of what the configuration file provides.
+"""
+
+from jinja_tree import EMBEDDED_EXTENSIONS
+from jinja_tree.infra.config import (
+    CONTEXT_SOURCES,
+    Config,
+    DotEnvContextConfig,
+    EnvContextConfig,
 )
-from jinja_tree.infra.adapters.context import (
-    DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES,
-    DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH,
-    ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES,
-)
+from jinja_tree.infra.controllers.cli_tree import process_tree
+from jinja_tree.infra.utils import read_config_file_or_die, setup_logger
 
 
-class CustomEnvContextAdapter(ContextPort):
-    def get_context(self) -> Dict[str, Any]:
-        res: Dict[str, Any] = {}
-        res["default_config"] = Config()
-        res["dirname_ignores_default"] = DIRNAME_IGNORES_DEFAULT
-        res["filename_ignores_default"] = FILENAME_IGNORES_DEFAULT
-        res["embedded_jinja_extensions"] = EMBEDDED_EXTENSIONS
-        res["ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES"] = ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES
-        res["DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH"] = DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH
-        res["DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES"] = (
-            DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES
-        )
-        res["DEFAULT_EXTENSIONS"] = DEFAULT_EXTENSIONS
-        res["REPLACE_DEFAULT"] = REPLACE_DEFAULT
-        res["DELETE_ORIGINAL_DEFAULT"] = DELETE_ORIGINAL_DEFAULT
-        res["DIRNAME_IGNORES_DEFAULT"] = DIRNAME_IGNORES_DEFAULT
-        res["FILENAME_IGNORES_DEFAULT"] = FILENAME_IGNORES_DEFAULT
-        return res
+def main():
+    setup_logger("INFO")
+    config = read_config_file_or_die(".jinja-tree.toml")
+    process_tree(
+        config,
+        extra_context={
+            "default_config": Config(),
+            "default_env_config": EnvContextConfig(),
+            "default_dotenv_config": DotEnvContextConfig(),
+            "context_sources": list(CONTEXT_SOURCES),
+            "embedded_jinja_extensions": EMBEDDED_EXTENSIONS,
+        },
+    )
+
+
+if __name__ == "__main__":
+    main()
