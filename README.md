@@ -264,3 +264,69 @@ Hello bar
 ``` 
 
 </details>
+
+### Python library
+
+`jinja-tree` can also be used from Python code. Importing `jinja_tree` doesn't import the
+CLI stack (`typer`, `rich`, `stlog`...).
+
+
+```python
+import jinja_tree
+
+renderer = jinja_tree.Renderer(
+    "templates/",
+    jinja_tree.default_environment(search_paths=["shared/"]),
+)
+context = jinja_tree.load_toml_context(["defaults.toml", "project.toml"])
+
+for rendered in renderer.render_tree(context):
+    print(rendered.source, rendered.target, len(rendered.content))
+```
+
+
+- `Renderer(root, environment, generated_comment)` is a frozen dataclass. Templates are
+  loaded from `root` first, then with the loader of `environment`, and compiled once:
+  reuse a renderer to render its tree with several contexts.
+- `environment` is any Jinja environment, used as given (`renderer.environment`).
+  `default_environment(search_paths, extensions, embedded_extensions=True,
+  undefined=StrictUndefined)` builds the one the CLI uses: undefined variables raise,
+  the embedded extensions are loaded, and `./` / `../` template names are relative to the
+  including template (`jinja_tree.Environment`).
+- `render_tree(context, suffixes=..., ignore_filenames=..., ignore_dirnames=...)` only
+  renders: it doesn't write, rename or delete anything, nor change the working directory.
+  It yields `RenderedFile(source, target, content)` objects (paths relative to the root,
+  with `/` separators), sorted by path. `iter_templates()` lists the same files without
+  rendering them, `render_file(path, context)` renders one of them and
+  `render_string(content, context)` renders a string.
+- The context is passed to each call and never stored. The built-in variables
+  (`JINJA_TREE_RELATIVE_FILEPATH`, `JINJA_TREE_STYLE1_GENERATED_COMMENT`...) are added
+  over it.
+- `load_toml_context(paths)`, `load_dotenv_context(path, ignores)` and
+  `load_env_context(ignores)` read the context sources of the CLI; merge their results
+  as you like (`deep_merge` merges nested tables).
+
+The CLI does exactly this, then writes each rendered file next to its template.
+
+## Upgrading from 0.x
+
+This version removes the plugin system and the options that changed the working
+directory. If you use them:
+
+| Before | Now |
+|---|---|
+| `context_plugins` (`--context-plugin`), with the built-in classes | `context_sources` (`--context-source`): `toml`, `config`, `env`, `dotenv`. The `[context.<name>]` sections are unchanged. |
+| A custom context plugin | Compute the variables in Python and use the library (or the CLI's `process_tree(config, extra_context=...)`), or write them to a TOML / dotenv file read by the CLI |
+| `action_plugins`, custom action plugins, the rename action | Removed |
+| `[action.extension]`: `extensions`, `filename_ignores`, `dirname_ignores`, `replace`, `delete_original` | `[general]`: `suffixes`, `ignore_filenames`, `ignore_dirnames`, `replace`, `delete_original` |
+| `change_cwd` (rendering from each template's directory) | Removed: the working directory never changes. The `shell` filter runs its commands from the template's directory, and templates have `JINJA_TREE_DIRNAME` / `JINJA_TREE_ROOT_DIR` for the rest |
+| `add_processed_file_dir_to_search_path` | Relative template names: `{% include "./file" %}` |
+| `add_root_dir_to_search_path` | Removed: the root directory is always searched first |
+| `add_cwd_to_search_path` | Removed (it had no effect) |
+| `[context.toml]` `path` and the `JINJA_TREE_TOML_CONTEXT_PATH` env var | `paths` and `JINJA_TREE_TOML_CONTEXT_PATHS` |
+
+Behaviour changes for the files that are processed:
+
+- Files are processed sorted by path.
+- When several suffixes match a file name, the longest one is removed (before: the last one in the list).
+- The root directory is never ignored because of `ignore_dirnames` (before: its name was matched too).
