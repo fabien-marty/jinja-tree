@@ -2,32 +2,10 @@ import os
 
 import pytest
 
-from jinja_tree.app.action import ActionPort
-from jinja_tree.app.config import Config
-from jinja_tree.app.context import ContextPort
-from jinja_tree.infra.utils import (
-    get_config_file_path,
-    is_fnmatch_ignored,
-    make_action_adapters_from_config,
-    make_context_adapters_from_config,
-)
+from jinja_tree.infra.utils import get_config_file_path, read_config_file_or_die
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(SCRIPT_DIR, "data")
-
-
-def test_make_context_adapters_from_config():
-    adapters = make_context_adapters_from_config(config=Config())
-    assert adapters
-    for adapter in adapters:
-        assert isinstance(adapter, ContextPort)
-
-
-def test_make_action_adapters_from_config():
-    adapters = make_action_adapters_from_config(config=Config())
-    assert adapters
-    for adapter in adapters:
-        assert isinstance(adapter, ActionPort)
 
 
 @pytest.fixture
@@ -47,8 +25,32 @@ def test_get_config_file_path(dir2_cwd_fixture):
     assert path is None
 
 
-def test_is_fnmatch_ignored():
-    ignores = ["*.txt", "test_*"]
-    assert is_fnmatch_ignored("file.txt", ignores) is True
-    assert is_fnmatch_ignored("test_file.py", ignores) is True
-    assert is_fnmatch_ignored("file.py", ignores) is False
+def test_read_config_file(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '[general]\ncontext_sources = ["config", "toml"]\n'
+        '[context.config]\nfoo = "bar"\n'
+        "[context.toml]\npaths = []\n"
+    )
+
+    config = read_config_file_or_die(str(path))
+
+    assert config.load_context() == {"foo": "bar"}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "[action.extension]\n",
+        "[general]\nchange_cwd = true\n",
+        '[general]\ncontext_sources = ["plugin"]\n',
+        "[context.custom]\n",
+        "[context.dotenv]\nfoo = 1\n",
+    ],
+)
+def test_read_config_file_rejects_invalid_content(tmp_path, content):
+    path = tmp_path / "config.toml"
+    path.write_text(content)
+
+    with pytest.raises(SystemExit):
+        read_config_file_or_die(str(path))

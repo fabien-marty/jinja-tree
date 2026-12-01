@@ -11,7 +11,7 @@ You have two options to configure the `jinja-tree`:
 > [!IMPORTANT]
 > CLI options have higher priority than configuration file.
 >
-> But there are only CLI options for "general" configuration (not for "plugin specific" configuration). **So you have more options in the configuration file**
+> But there are only CLI options for some "general" configuration keys (not for context sources configuration). **So you have more options in the configuration file**
 
 ## CLI options
 
@@ -44,15 +44,10 @@ You have two options to configure the `jinja-tree`:
 │                                                                                   [default: no-verbose]              │
 │ --extra-search-path                                                         PATH  Search path to jinja (can be used  │
 │                                                                                   multiple times)                    │
-│ --add-cwd-to-search-path              --no-add-cwd-to-search-path                 add current working directory      │
-│                                                                                   (CWD) to jinja search path         │
-│ --add-root-dir-to-search-path         --no-add-root-dir-to-search-path            add root directory to jinja search │
-│                                                                                   path                               │
 │ --jinja-extension                                                           TEXT  jinja extension to load            │
-│ --context-plugin                                                            TEXT  context plugins (full python class │
-│                                                                                   path, can be used multiple times)  │
-│ --action-plugin                                                             TEXT  action plugin (full python class   │
-│                                                                                   path, can be used multiple times)  │
+│ --context-source                                                            TEXT  context source: toml, config, env  │
+│                                                                                   or dotenv (can be used multiple    │
+│                                                                                   times, later sources win)          │
 │ --strict-undefined                    --no-strict-undefined                       if set, raise an error if a        │
 │                                                                                   variable does not exist in context │
 │ --blank-run                           --no-blank-run                              if set, execute a blank run        │
@@ -94,11 +89,10 @@ You have two options to configure the `jinja-tree`:
 │                                                                                   [default: no-verbose]              │
 │ --extra-search-path                                                         PATH  Search path to jinja (can be used  │
 │                                                                                   multiple times)                    │
-│ --add-cwd-to-search-path              --no-add-cwd-to-search-path                 add current working directory      │
-│                                                                                   (CWD) to jinja search path         │
 │ --jinja-extension                                                           TEXT  jinja extension to load            │
-│ --context-plugin                                                            TEXT  context plugins (full python class │
-│                                                                                   path, can be used multiple times)  │
+│ --context-source                                                            TEXT  context source: toml, config, env  │
+│                                                                                   or dotenv (can be used multiple    │
+│                                                                                   times, later sources win)          │
 │ --strict-undefined                    --no-strict-undefined                       if set, raise an error if a        │
 │                                                                                   variable does not exist in context │
 │ --disable-embedded-jinja-extensio…    --no-disable-embedded-jinja-exten…          disable embedded jinja extensions  │
@@ -137,20 +131,8 @@ You have two options to configure the `jinja-tree`:
 
 [general]
 
-# Search paths to jinja"
+# Search paths to jinja, for includes (searched after the root directory)
 extra_search_paths = []
-
-# Add root dir to search path (if true)
-add_root_dir_to_search_path = true
-
-# Add current working dir (CWD at script start) to search path (if true)
-add_cwd_to_search_path = true
-
-# Add processed file dir to search path (if true)
-add_processed_file_dir_to_search_path = false
-
-# Change working directory when tree walking (if true)
-change_cwd = true
 
 # Crash when templates use undefined variables (if true)
 strict_undefined = true
@@ -167,13 +149,31 @@ strict_undefined = true
 disable_embedded_jinja_extensions = false
 
 # Jinja extensions to add (full paths)
-# Notes: 
+# Notes:
 # - jinja-tree provides embedded extensions which will be added automatically to this list
 # - you can disable embedded extensions with 'disable_embedded_jinja_extensions = true'
 jinja_extensions = []
 
-# Context plugin full classpaths
-context_plugins = ["jinja_tree.infra.adapters.context.TOMLContextAdapter", "jinja_tree.infra.adapters.context.ConfigurationContextAdapter", "jinja_tree.infra.adapters.context.EnvContextAdapter", "jinja_tree.infra.adapters.context.DotEnvContextAdapter"]
+# Suffixes of the files to process (the longest matching one is removed to get the target file)
+# Example: [".j2", ".jinja2", ".template"]
+suffixes = [".template"]
+
+# Filename patterns to ignore (fnmatch patterns to match against basename only)
+ignore_filenames = [".*"]
+
+# Dirname patterns to ignore recursively (fnmatch patterns to match against dirname only,
+# the root directory itself is never ignored)
+ignore_dirnames = ["venv", "site-packages", "__pypackages__", "node_modules", "__pycache__", ".*"]
+
+# Replace target files if they already exist (if true)
+replace = true
+
+# Delete original (template) file after processing (if true)
+delete_original = false
+
+# Context sources, merged in this order (if two sources provide the same variable, the latest wins)
+# Available sources: toml, config, env, dotenv (see the [context.<source>] sections below)
+context_sources = ["toml", "config", "env", "dotenv"]
 
 # Generated comment template: line1 for context
 # Available placeholders: {{utcnow}}, {{absolute_path}}, {{dirname}}, {{basename}}, {{relative_filepath}}
@@ -183,12 +183,9 @@ context_generated_comment_line1 = "*** GENERATED FILE - DO NOT EDIT ***"
 # Available placeholders: {{utcnow}}, {{absolute_path}}, {{dirname}}, {{basename}}, {{relative_filepath}}
 context_generated_comment_line2 = "This file was generated by jinja-tree (https://github.com/fabien-marty/jinja-tree) from the template file: {{relative_filepath}}"
 
-# Action plugin full classpaths
-action_plugins = ["jinja_tree.infra.adapters.action.ExtensionsActionAdapter"]
-
 
 ######################################
-### Context plugins configurations ###
+### Context sources configurations ###
 ######################################
 [context.env]
 
@@ -198,7 +195,7 @@ ignores = []
 
 [context.dotenv]
 
-# dotenv file path (absolute or relative), if set to an empty string (""), dotenv support is disabled 
+# dotenv file path (absolute or relative), if set to an empty string (""), dotenv support is disabled
 path = ".env"
 
 # Fnmatch patterns (for dotenv variable names) to ignore
@@ -207,42 +204,20 @@ ignores = []
 
 [context.config]
 
-# With the ConfigurationContextAdapter plugin, you can add key/values below, they will be available in Jinja2 context
+# You can add key/values below, they will be available in Jinja2 context
 
 # [...]
 
 [context.toml]
 
-# paths to the toml files to load as context (list of absolute or relative paths)
+# paths to the toml files to load as context (list of absolute or relative paths),
+# deep-merged in this order (tables are merged, other values of later files win)
 # If empty:
 # - we will use the content of the JINJA_TREE_TOML_CONTEXT_PATHS env var (comma-separated) as paths
 # - if empty, the toml context will not be available (but no error will be raised)
 #
-# If not empty (or set by JINJA_TREE_TOML_CONTEXT_PATHS env var), if a file does not exist,
-# or if it is not a valid toml file, an error will be raised.
+# If a file does not exist, or if it is not a valid toml file, an error will be raised.
 paths = []
-
-
-##########################################  
-### File-action plugins configurations ###
-##########################################
-[action.extension]
-
-# File extensions to process
-# Example: [".j2", ".jinja2", ".template"] for processing all files ending with .j2, .jinja2 or .template
-extensions = [".template"]
-
-# Filename patterns to ignore (fnmatch patterns to match against basename only)
-filename_ignores = [ ".*" ]
-
-# Dirname patterns to ignore recursively (fnmatch patterns to match against dirname only)
-dirname_ignores =  [ "venv", "site-packages", "__pypackages__", "node_modules", "__pycache__", ".*" ]
-
-# Replace target files if they already exist (if true)
-replace = true
-
-# Delete original (template) file after processing (if true)
-delete_original = false
 ```
 
 </details>

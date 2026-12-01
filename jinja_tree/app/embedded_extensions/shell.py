@@ -1,11 +1,13 @@
 import subprocess
 
-from jinja2 import pass_eval_context as eval_context
+from jinja2 import pass_context
 from jinja2.ext import Extension
 
 
-@eval_context
-def shell(eval_ctx, value, die_on_error=True, encoding="utf8", **kwargs):
+@pass_context
+def shell(context, value, die_on_error=True, encoding="utf8", **kwargs):
+    # Commands run from the directory of the rendered template (if any).
+    kwargs.setdefault("cwd", context.get("JINJA_TREE_DIRNAME"))
     if die_on_error:
         cmd = value
     else:

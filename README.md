@@ -14,21 +14,20 @@
 `jinja-tree` is a CLI utility to process [jinja (jinja2)](https://jinja.palletsprojects.com/) templates
 recursively in a directory tree.
 
-It is very configurable and very easy to extend with its included plugin system.
+It can also be used as a Python library, to render templates from your own code.
 
-The default behavior is to recursively search for files with a given extension (`.template` for example) and to process the context with [Jinja (Jinja2)](https://jinja.palletsprojects.com/) templates engine reading the context variables from:
+It recursively searches for files with a given suffix (`.template` by default) and processes them with the [Jinja (Jinja2)](https://jinja.palletsprojects.com/) templates engine, reading the context variables from:
 
 - a configuration file
-- environment variables 
-- dotenv files 
+- TOML files
+- environment variables
+- dotenv files
 
-Then, the processed content is written into another file with the same name/path but with the configured extension (`.template` by default) removed. The original file can also be deleted (but this is not the default behavior).
+Then, the processed content is written into another file with the same name/path but with the suffix removed. The original file can also be deleted (but this is not the default behavior).
 
 <details>
 
-<summary>Full example about overall operation (in default mode)</summary>
-
-Note: this is only the **default behavior** as you can tune this with your own plugins!
+<summary>Full example about overall operation</summary>
 
 Let's imagine the following directory structure:
 
@@ -66,27 +65,18 @@ Your imagination is your limit 😅 but it's very useful for maintaining DRY doc
 > - [getting `jinja-tree --help` output automatically added (and updated) in this README](docs/details-about-real-life-example1.md)
 > - [getting a reference TOML configuration file rendered with default values read from code](docs/details-about-real-life-example2.md)
 
-> [!NOTE]
-> Another "action" plugin will be soon 🕒 provided to bootstrap directory trees from templates (like with the [cookiecutter](https://github.com/cookiecutter/cookiecutter) project).
-
 ## Features
 
-#### 1️⃣ Easy to extend 
+#### 1️⃣ Usable as a Python library
 
-`jinja-tree` includes a plugin system. You can override the default behavior with your own plugins.
-
-There are two extension points:
-
-- context plugins: to provide context variables to Jinja templates
-- file plugins: to change the way how `jinja-tree` finds files to process (including target files)
-
-See [this specification documentation page](docs/details-about-plugins.md) for more details.
+The CLI is a thin layer over a [Python library](#python-library): if you need variables
+computed by code, or to render templates without writing files, use it directly.
 
 #### 2️⃣ Very configurable
 
-`jinja-tree` is very configurable. You can configure global options via CLI options or a configuration file. 
+`jinja-tree` is very configurable. You can configure global options via CLI options or a configuration file.
 
-Plugins are configurable via the configuration file.
+Context sources are configurable via the configuration file.
 
 See [this specification documentation page](docs/details-about-configuration.md) for more details.
 
@@ -142,7 +132,14 @@ See [this directory](jinja_tree/app/embedded_extensions/) for others
 
 #### 4️⃣ Full Jinja / Jinja2 support (including "includes" and "inheritance")
 
-`jinja-tree` has several options for Jinja "search paths". So you can use Jinja "includes" and "inheritance" features.
+Templates are searched in the root directory first, then in the configured search paths.
+So you can use Jinja "includes" and "inheritance" features.
+
+A template name starting with `./` or `../` (for example `{% include "./header.md" %}`)
+is relative to the including template.
+
+> [!NOTE]
+> The `shell` filter runs its commands from the directory of the rendered template.
 
 ## Installation
 
@@ -192,15 +189,10 @@ jinja-tree .
 │                                                                                   [default: no-verbose]              │
 │ --extra-search-path                                                         PATH  Search path to jinja (can be used  │
 │                                                                                   multiple times)                    │
-│ --add-cwd-to-search-path              --no-add-cwd-to-search-path                 add current working directory      │
-│                                                                                   (CWD) to jinja search path         │
-│ --add-root-dir-to-search-path         --no-add-root-dir-to-search-path            add root directory to jinja search │
-│                                                                                   path                               │
 │ --jinja-extension                                                           TEXT  jinja extension to load            │
-│ --context-plugin                                                            TEXT  context plugins (full python class │
-│                                                                                   path, can be used multiple times)  │
-│ --action-plugin                                                             TEXT  action plugin (full python class   │
-│                                                                                   path, can be used multiple times)  │
+│ --context-source                                                            TEXT  context source: toml, config, env  │
+│                                                                                   or dotenv (can be used multiple    │
+│                                                                                   times, later sources win)          │
 │ --strict-undefined                    --no-strict-undefined                       if set, raise an error if a        │
 │                                                                                   variable does not exist in context │
 │ --blank-run                           --no-blank-run                              if set, execute a blank run        │
@@ -258,11 +250,10 @@ Hello bar
 │                                                                                   [default: no-verbose]              │
 │ --extra-search-path                                                         PATH  Search path to jinja (can be used  │
 │                                                                                   multiple times)                    │
-│ --add-cwd-to-search-path              --no-add-cwd-to-search-path                 add current working directory      │
-│                                                                                   (CWD) to jinja search path         │
 │ --jinja-extension                                                           TEXT  jinja extension to load            │
-│ --context-plugin                                                            TEXT  context plugins (full python class │
-│                                                                                   path, can be used multiple times)  │
+│ --context-source                                                            TEXT  context source: toml, config, env  │
+│                                                                                   or dotenv (can be used multiple    │
+│                                                                                   times, later sources win)          │
 │ --strict-undefined                    --no-strict-undefined                       if set, raise an error if a        │
 │                                                                                   variable does not exist in context │
 │ --disable-embedded-jinja-extensio…    --no-disable-embedded-jinja-exten…          disable embedded jinja extensions  │
@@ -273,3 +264,69 @@ Hello bar
 ``` 
 
 </details>
+
+### Python library
+
+`jinja-tree` can also be used from Python code. Importing `jinja_tree` doesn't import the
+CLI stack (`typer`, `rich`, `stlog`...).
+
+
+```python
+import jinja_tree
+
+renderer = jinja_tree.Renderer(
+    "templates/",
+    jinja_tree.default_environment(search_paths=["shared/"]),
+)
+context = jinja_tree.load_toml_context(["defaults.toml", "project.toml"])
+
+for rendered in renderer.render_tree(context):
+    print(rendered.source, rendered.target, len(rendered.content))
+```
+
+
+- `Renderer(root, environment, generated_comment)` is a frozen dataclass. Templates are
+  loaded from `root` first, then with the loader of `environment`, and compiled once:
+  reuse a renderer to render its tree with several contexts.
+- `environment` is any Jinja environment, used as given (`renderer.environment`).
+  `default_environment(search_paths, extensions, embedded_extensions=True,
+  undefined=StrictUndefined)` builds the one the CLI uses: undefined variables raise,
+  the embedded extensions are loaded, and `./` / `../` template names are relative to the
+  including template (`jinja_tree.Environment`).
+- `render_tree(context, suffixes=..., ignore_filenames=..., ignore_dirnames=...)` only
+  renders: it doesn't write, rename or delete anything, nor change the working directory.
+  It yields `RenderedFile(source, target, content)` objects (paths relative to the root,
+  with `/` separators), sorted by path. `iter_templates()` lists the same files without
+  rendering them, `render_file(path, context)` renders one of them and
+  `render_string(content, context)` renders a string.
+- The context is passed to each call and never stored. The built-in variables
+  (`JINJA_TREE_RELATIVE_FILEPATH`, `JINJA_TREE_STYLE1_GENERATED_COMMENT`...) are added
+  over it.
+- `load_toml_context(paths)`, `load_dotenv_context(path, ignores)` and
+  `load_env_context(ignores)` read the context sources of the CLI; merge their results
+  as you like (`deep_merge` merges nested tables).
+
+The CLI does exactly this, then writes each rendered file next to its template.
+
+## Upgrading from 0.x
+
+This version removes the plugin system and the options that changed the working
+directory. If you use them:
+
+| Before | Now |
+|---|---|
+| `context_plugins` (`--context-plugin`), with the built-in classes | `context_sources` (`--context-source`): `toml`, `config`, `env`, `dotenv`. The `[context.<name>]` sections are unchanged. |
+| A custom context plugin | Compute the variables in Python and use the library (or the CLI's `process_tree(config, extra_context=...)`), or write them to a TOML / dotenv file read by the CLI |
+| `action_plugins`, custom action plugins, the rename action | Removed |
+| `[action.extension]`: `extensions`, `filename_ignores`, `dirname_ignores`, `replace`, `delete_original` | `[general]`: `suffixes`, `ignore_filenames`, `ignore_dirnames`, `replace`, `delete_original` |
+| `change_cwd` (rendering from each template's directory) | Removed: the working directory never changes. The `shell` filter runs its commands from the template's directory, and templates have `JINJA_TREE_DIRNAME` / `JINJA_TREE_ROOT_DIR` for the rest |
+| `add_processed_file_dir_to_search_path` | Relative template names: `{% include "./file" %}` |
+| `add_root_dir_to_search_path` | Removed: the root directory is always searched first |
+| `add_cwd_to_search_path` | Removed (it had no effect) |
+| `[context.toml]` `path` and the `JINJA_TREE_TOML_CONTEXT_PATH` env var | `paths` and `JINJA_TREE_TOML_CONTEXT_PATHS` |
+
+Behaviour changes for the files that are processed:
+
+- Files are processed sorted by path.
+- When several suffixes match a file name, the longest one is removed (before: the last one in the list).
+- The root directory is never ignored because of `ignore_dirnames` (before: its name was matched too).

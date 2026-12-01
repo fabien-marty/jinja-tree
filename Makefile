@@ -38,7 +38,7 @@ endif
 
 .PHONY: doc
 doc: ## Generate documentation
-	$(UV_RUN) python jinja_tree/infra/controllers/cli_tree.py .
+	$(UV_RUN) python tools/make_doc.py
 
 .PHONY: docker
 docker: ## Build docker image
