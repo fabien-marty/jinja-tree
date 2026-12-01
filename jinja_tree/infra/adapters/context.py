@@ -10,19 +10,6 @@ from jinja_tree.app.config import Config
 from jinja_tree.app.context import ContextPort
 from jinja_tree.infra.utils import is_fnmatch_ignored
 
-ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES: list[str] = []
-DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH = ".env"
-DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES: list[str] = []
-
-
-@dataclass
-class EnvContextConfig(DataClassJsonMixin):
-    ignores: list[str] = field(
-        default_factory=lambda: list(ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES)
-    )
-    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
-
-
 class EnvContextAdapter(ContextPort):
     def __init__(self, config: Config, plugin_config: dict[str, Any]):
         self.config = config
@@ -36,18 +23,6 @@ class EnvContextAdapter(ContextPort):
             for x, y in os.environ.items()
             if not is_fnmatch_ignored(x, self.plugin_config.ignores)
         }
-
-
-@dataclass
-class DotEnvContextConfig(DataClassJsonMixin):
-    path: str = DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH
-    ignores: list[str] = field(
-        default_factory=lambda: list(DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES)
-    )
-    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
-
-    def __post_init__(self):
-        self.path = os.path.abspath(self.path)
 
 
 class DotEnvContextAdapter(ContextPort):
@@ -67,30 +42,6 @@ class DotEnvContextAdapter(ContextPort):
             for x, y in dotenv_values(self.plugin_config.path).items()
             if not is_fnmatch_ignored(x, self.plugin_config.ignores)
         }
-
-
-class ConfigurationContextAdapter(ContextPort):
-    def __init__(self, config: Config, plugin_config: dict[str, Any]):
-        self.config = config
-        self.plugin_config = plugin_config
-
-    def get_context(self) -> dict[str, Any]:
-        return self.plugin_config
-
-
-@dataclass
-class TOMLContextConfig(DataClassJsonMixin):
-    paths: list[str] = field(
-        default_factory=lambda: [
-            x.strip()
-            for x in os.environ.get("JINJA_TREE_TOML_CONTEXT_PATHS", "").split(",")
-            if x.strip()
-        ]
-    )
-    dataclass_json_config = {"undefined": Undefined.RAISE}  # noqa: RUF012
-
-    def __post_init__(self):
-        self.paths = [os.path.abspath(x) for x in self.paths]
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
