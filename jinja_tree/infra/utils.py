@@ -1,4 +1,5 @@
 import fnmatch
+import json
 import os
 import sys
 
@@ -9,6 +10,14 @@ import tomli
 from jinja_tree.app.config import (
     Config,
 )
+
+RICH_AVAILABLE = True
+try:
+    from rich import print as rprint
+except ImportError:
+    rprint = print  # type: ignore
+    RICH_AVAILABLE = False
+
 
 SYSTEM_CONFIG_PATH = "/etc/jinja-tree.toml"
 
@@ -102,3 +111,17 @@ def read_config_file_or_die(config_file_path: str | None) -> Config:
             config.__post_init__()
             return config
     return Config()
+
+
+def dump(name: str, obj):
+    rprint(f"<{name} dump>", file=sys.stderr)
+    if RICH_AVAILABLE:
+        rprint(obj, file=sys.stderr)
+    else:
+        rprint(
+            json.dumps(
+                obj, indent=4, sort_keys=True, default=lambda o: "<not serializable>"
+            ),
+            file=sys.stderr,
+        )
+    rprint(f"</{name} dump>", file=sys.stderr)
