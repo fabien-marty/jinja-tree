@@ -1,11 +1,6 @@
 import inspect
 from typing import Any, Dict
 
-from jinja_tree.app.action import (
-    CONCRETE_DIRECTORY_ACTIONS,
-    CONCRETE_FILE_ACTIONS,
-    ActionPort,
-)
 from jinja_tree.app.config import EMBEDDED_EXTENSIONS, Config
 from jinja_tree.app.context import ContextPort
 from jinja_tree.infra.adapters.action import (
@@ -38,13 +33,6 @@ class CustomEnvContextAdapter(ContextPort):
         res["filename_ignores_default"] = FILENAME_IGNORES_DEFAULT
         res["embedded_jinja_extensions"] = EMBEDDED_EXTENSIONS
         res["context_port_source"] = inspect.getsource(ContextPort)
-        res["action_port_source"] = inspect.getsource(ActionPort)
-        res["file_actions_source"] = "\n\n".join(
-            inspect.getsource(action) for action in CONCRETE_FILE_ACTIONS
-        )
-        res["directory_actions_source"] = "\n\n".join(
-            inspect.getsource(action) for action in CONCRETE_DIRECTORY_ACTIONS
-        )
         res["ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES"] = ENV_CONTEXT_ADAPTER_DEFAULT_IGNORES
         res["DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH"] = DOTENV_CONTEXT_ADAPTER_DEFAULT_PATH
         res["DOTENV_CONTEXT_ADAPTER_DEFAULT_IGNORES"] = (

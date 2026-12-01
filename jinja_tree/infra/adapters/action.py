@@ -48,10 +48,6 @@ class ExtensionsActionAdapter(ActionPort):
             "delete_original", DELETE_ORIGINAL_DEFAULT
         )
 
-    @classmethod
-    def get_config_name(self) -> str:
-        return "extension"
-
     def trace(self, msg: str, **kwargs):
         if self.config.verbose:
             logger.debug(msg, **kwargs)

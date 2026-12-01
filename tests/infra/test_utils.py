@@ -2,13 +2,11 @@ import os
 
 import pytest
 
-from jinja_tree.app.action import ActionPort
 from jinja_tree.app.config import Config
 from jinja_tree.app.context import ContextPort
 from jinja_tree.infra.utils import (
     get_config_file_path,
     is_fnmatch_ignored,
-    make_action_adapters_from_config,
     make_context_adapters_from_config,
 )
 
@@ -21,13 +19,6 @@ def test_make_context_adapters_from_config():
     assert adapters
     for adapter in adapters:
         assert isinstance(adapter, ContextPort)
-
-
-def test_make_action_adapters_from_config():
-    adapters = make_action_adapters_from_config(config=Config())
-    assert adapters
-    for adapter in adapters:
-        assert isinstance(adapter, ActionPort)
 
 
 @pytest.fixture

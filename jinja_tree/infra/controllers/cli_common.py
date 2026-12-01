@@ -58,13 +58,6 @@ StrictUndefinedType = Annotated[
     typer.Option(help="if set, raise an error if a variable does not exist in context"),
 ]
 
-ActionPluginType = Annotated[
-    list[str] | None,
-    typer.Option(
-        help="action plugin (full python class path, can be used multiple times)"
-    ),
-]
-
 BlankRunType = Annotated[
     bool,
     typer.Option(
@@ -97,7 +90,6 @@ def get_config(
     disable_embedded_jinja_extensions: DisableEmbeddedExtensionsType = None,
     root_dir: RootDirType | None = None,
     context_plugins: ContextPluginsType = None,
-    action_plugins: ActionPluginType = None,
     verbose: VerboseType = False,
     log_level: LogLevelType = "INFO",
 ) -> Config:
@@ -123,8 +115,6 @@ def get_config(
         config.root_dir = str(root_dir)
     if context_plugins:
         config.context_plugins = context_plugins
-    if action_plugins:
-        config.action_plugins = action_plugins
     config.verbose = verbose
     if verbose:
         config.log_level = "DEBUG"

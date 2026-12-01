@@ -7,7 +7,6 @@ import dataclasses_json
 import stlog
 import tomli
 
-from jinja_tree.app.action import ActionPort
 from jinja_tree.app.config import (
     Config,
 )
@@ -30,12 +29,6 @@ def make_context_adapter_from_config(klass, config: Config) -> ContextPort:
     return klass(config, plugin_config)
 
 
-def make_action_adapter_from_config(klass, config: Config) -> ContextPort:
-    config_name = klass.get_config_name()
-    plugin_config = config.action_plugins_configs.get(config_name, {})
-    return klass(config, plugin_config)
-
-
 def make_context_adapters_from_config(config: Config) -> list[ContextPort]:
     res: list[ContextPort] = []
     for class_path in config.context_plugins:
@@ -48,19 +41,6 @@ def make_context_adapters_from_config(config: Config) -> list[ContextPort]:
                 f"the class pointed by {class_path} does not implement ContextPort interface"
             )
         res.append(context_adapter)
-    return res
-
-
-def make_action_adapters_from_config(config: Config) -> list[ActionPort]:
-    res: list[ActionPort] = []
-    for class_path in config.action_plugins:
-        context_adapter_class = import_class_from_string(class_path)
-        action_adapter = make_action_adapter_from_config(context_adapter_class, config)
-        if not isinstance(action_adapter, ActionPort):
-            raise Exception(
-                f"the class pointed by {class_path} does not implement ActionPort interface"
-            )
-        res.append(action_adapter)
     return res
 
 
@@ -144,7 +124,7 @@ def read_config_file_or_die(config_file_path: str | None) -> Config:
             except Exception:
                 log_error_and_die("cannot read config file", exc_info=True)
             for key in data.keys():
-                if key not in ("general", "context", "action"):
+                if key not in ("general", "context"):
                     log_error_and_die(f"invalid section: {key} found in config file")
             general = data.get("general", {})
             try:
@@ -154,7 +134,6 @@ def read_config_file_or_die(config_file_path: str | None) -> Config:
                     f"invalid parameters found in general section of the config file: {e.normalized_messages()}"
                 )
             config.context_plugins_configs = data.get("context", {})
-            config.action_plugins_configs = data.get("action", {})
             try:
                 make_context_adapters_from_config(config)
             except dataclasses_json.undefined.UndefinedParameterError as e:
@@ -163,14 +142,6 @@ def read_config_file_or_die(config_file_path: str | None) -> Config:
                 )
             except Exception:
                 log_error_and_die("invalid context plugin configuration", exc_info=True)
-            try:
-                make_action_adapters_from_config(config)
-            except dataclasses_json.undefined.UndefinedParameterError as e:
-                log_error_and_die(
-                    f"invalid parameters found in action section of the config file: {e.normalized_messages()}"
-                )
-            except Exception:
-                log_error_and_die("invalid action plugin configuration", exc_info=True)
             config.__post_init__()
             return config
     return Config()

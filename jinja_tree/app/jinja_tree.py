@@ -1,5 +1,4 @@
 import os
-import shutil
 import sys
 
 import stlog
@@ -9,7 +8,6 @@ from jinja_tree.app.action import (
     IgnoreDirectoryAction,
     IgnoreFileAction,
     ProcessFileAction,
-    RenameFileAction,
 )
 from jinja_tree.app.config import Config
 from jinja_tree.app.jinja import JinjaService
@@ -116,18 +114,6 @@ class JinjaTreeService:
         if action.delete_original:
             delete_source_file(action.source_absolute_path, blank_run=self.blank_run)
 
-    def do_rename_action(self, action: RenameFileAction):
-        if self.blank_run:
-            print(
-                f"[BLANK RUN] Fake renaming {action.source_absolute_path} to {action.target_absolute_path}...",
-                file=sys.stderr,
-            )
-        else:
-            logger.info(
-                f"Renaming {action.source_absolute_path} to {action.target_absolute_path}..."
-            )
-            shutil.move(action.source_absolute_path, action.target_absolute_path)
-
     def process(self):
         for dirpath, dirnames, filenames in os.walk(self.config.root_dir, topdown=True):
             # Check if the directory should be ignored because of IGNORE_FILENAME
@@ -164,7 +150,5 @@ class JinjaTreeService:
                             path=action.source_absolute_path,
                         )
                         raise
-                elif isinstance(action, RenameFileAction):
-                    self.do_rename_action(action)
                 else:
                     raise Exception("unknown action type: %s", action)

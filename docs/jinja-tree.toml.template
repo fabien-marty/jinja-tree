@@ -47,9 +47,6 @@ context_generated_comment_line1 = "{{default_config.context_generated_comment_li
 # Available placeholders: {% raw %}{{utcnow}}, {{absolute_path}}, {{dirname}}, {{basename}}, {{relative_filepath}}{% endraw %}
 context_generated_comment_line2 = "{{default_config.context_generated_comment_line2}}"
 
-# Action plugin full classpaths
-action_plugins = [{{ default_config.action_plugins|map('double_quotes')|join(', ') }}]
-
 
 ######################################
 ### Context plugins configurations ###
