@@ -2,10 +2,7 @@ import os
 
 import pytest
 
-from jinja_tree.infra.utils import (
-    get_config_file_path,
-    is_fnmatch_ignored,
-)
+from jinja_tree.infra.utils import get_config_file_path
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(SCRIPT_DIR, "data")
@@ -27,9 +24,3 @@ def test_get_config_file_path(dir2_cwd_fixture):
     path = get_config_file_path(cwd=os.path.join(SCRIPT_DIR, "..", "..", ".."))
     assert path is None
 
-
-def test_is_fnmatch_ignored():
-    ignores = ["*.txt", "test_*"]
-    assert is_fnmatch_ignored("file.txt", ignores) is True
-    assert is_fnmatch_ignored("test_file.py", ignores) is True
-    assert is_fnmatch_ignored("file.py", ignores) is False

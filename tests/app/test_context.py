@@ -1,60 +1,45 @@
 import os
+from pathlib import Path
 
 import pytest
 
-from jinja_tree.app.config import Config
-from jinja_tree.infra.adapters.context import (
-    ConfigurationContextAdapter,
-    EnvContextAdapter,
-    TOMLContextAdapter,
-    _deep_merge,
+from jinja_tree import (
+    deep_merge,
+    load_env_context,
+    load_toml_context,
 )
 
-SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+DATA_DIR = Path(__file__).parent / "data"
 
 
 @pytest.fixture()
-def fake_env_fixture():
-    old_env = {x: y for x, y in os.environ.items()}
-    os.environ.clear()
-    os.environ["FOO"] = "BAR"
-    os.environ["BAR"] = "FOO"
-    yield
-    os.environ.clear()
-    for x, y in old_env.items():
-        os.environ[x] = y
+def fake_env(monkeypatch):
+    for name in list(os.environ):
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("FOO", "BAR")
+    monkeypatch.setenv("BAR", "FOO")
 
 
-def test_env(fake_env_fixture):
-    config = Config()
-    x = EnvContextAdapter(config, {"ignores": ["F*", "PYTEST_*"]})
-    assert x.get_context() == {"BAR": "FOO"}
-
-
-def test_config_file():
-    config = Config()
-    x = ConfigurationContextAdapter(config, {"foo": "bar"})
-    assert x.get_context() == {"foo": "bar"}
+def test_env(fake_env):
+    assert load_env_context(["F*", "PYTEST_*"]) == {"BAR": "FOO"}
+    assert load_env_context(["*"]) == {}
 
 
 def test_toml_file():
-    config = Config()
-    x = TOMLContextAdapter(
-        config, {"paths": [os.path.join(SCRIPT_DIR, "data", "foo.toml")]}
-    )
-    assert x.get_context() == {"key1": "value1", "key2": "value2"}
+    assert load_toml_context([DATA_DIR / "foo.toml"]) == {
+        "key1": "value1",
+        "key2": "value2",
+    }
 
 
-def test_toml_file_empty_config():
-    config = Config()
-    x = TOMLContextAdapter(config, {})
-    assert x.get_context() == {}
+def test_toml_no_file():
+    assert load_toml_context([]) == {}
 
 
 def test_deep_merge_nested_dicts():
     base = {"a": 1, "nested": {"x": 10, "y": 20}}
     override = {"b": 2, "nested": {"y": 99, "z": 30}}
-    result = _deep_merge(base, override)
+    result = deep_merge(base, override)
     assert result == {"a": 1, "b": 2, "nested": {"x": 10, "y": 99, "z": 30}}
     # originals are not mutated
     assert base == {"a": 1, "nested": {"x": 10, "y": 20}}
@@ -62,17 +47,7 @@ def test_deep_merge_nested_dicts():
 
 def test_toml_deep_merge_multiple_files():
     """Merging multiple TOML files should deep-merge nested tables."""
-    config = Config()
-    x = TOMLContextAdapter(
-        config,
-        {
-            "paths": [
-                os.path.join(SCRIPT_DIR, "data", "deep1.toml"),
-                os.path.join(SCRIPT_DIR, "data", "deep2.toml"),
-            ]
-        },
-    )
-    assert x.get_context() == {
+    assert load_toml_context([DATA_DIR / "deep1.toml", DATA_DIR / "deep2.toml"]) == {
         "key1": "value1",
         "key2": "value2",
         "database": {

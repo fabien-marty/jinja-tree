@@ -3,21 +3,7 @@ import json
 import pytest
 from jinja2 import Environment
 
-from jinja_tree.app.config import Config
-from jinja_tree.app.context import ContextPort, ContextService
-from jinja_tree.app.jinja import JinjaService
-
-
-class MockContextAdapter(ContextPort):
-    def __init__(self, config: Config, plugin_config: dict[str, object]):
-        pass
-
-    def get_context(self, absolute_path: str | None = None) -> dict[str, object]:
-        return {}
-
-    @classmethod
-    def get_config_name(cls) -> str:
-        return "mock"
+from jinja_tree import Renderer
 
 
 def test_shell():
@@ -132,13 +118,10 @@ def test_counter_named_start_applies_per_name():
 
 
 def test_counter_resets_between_renders():
-    config = Config()
-    context_adapter = MockContextAdapter(config, {})
-    context_service = ContextService(config, [context_adapter])
-    jinja_service = JinjaService(config, context_service)
+    renderer = Renderer(".")
 
-    first_result = jinja_service.render_string("{{ counter() }} {{ counter() }}")
-    second_result = jinja_service.render_string("{{ counter() }} {{ counter() }}")
+    first_result = renderer.render_string("{{ counter() }} {{ counter() }}", {})
+    second_result = renderer.render_string("{{ counter() }} {{ counter() }}", {})
 
     assert first_result == "1 2"
     assert second_result == "1 2"
@@ -174,16 +157,13 @@ def test_counter_named_values_are_independent_from_counter_name():
 
 
 def test_counter_named_values_reset_between_renders():
-    config = Config()
-    context_adapter = MockContextAdapter(config, {})
-    context_service = ContextService(config, [context_adapter])
-    jinja_service = JinjaService(config, context_service)
+    renderer = Renderer(".")
 
-    first_result = jinja_service.render_string(
-        "{{ counter(set_value_name='step') }} {{ counter_value('step') }}"
+    first_result = renderer.render_string(
+        "{{ counter(set_value_name='step') }} {{ counter_value('step') }}", {}
     )
-    second_result = jinja_service.render_string(
-        "{{ counter(set_value_name='step') }} {{ counter_value('step') }}"
+    second_result = renderer.render_string(
+        "{{ counter(set_value_name='step') }} {{ counter_value('step') }}", {}
     )
 
     assert first_result == "1 1"

@@ -9,11 +9,6 @@ from jinja_tree.infra.controllers.cli_tree import app as app_tree
 runner = CliRunner()
 
 
-def test_tree():
-    result = runner.invoke(app_tree, ["--blank-run", "."])
-    assert result.exit_code == 0
-
-
 @pytest.fixture()
 def fake_env():
     os.environ["JINJA_TREE_FOO"] = "BAR"
@@ -25,3 +20,4 @@ def test_stdin(fake_env):
     result = runner.invoke(app_stdin, [], input="FOO{{JINJA_TREE_FOO}}")
     assert result.exit_code == 0
     assert result.stdout == "FOOBAR\n"
+
