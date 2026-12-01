@@ -1,3 +1,8 @@
+"""Render a tree of Jinja templates.
+
+This module only depends on jinja2: it can be imported without the CLI stack.
+"""
+
 import datetime
 import os
 import posixpath
@@ -42,6 +47,18 @@ DEFAULT_IGNORE_DIRNAMES = (
 type Extension = str | type[jinja2.ext.Extension]
 
 
+class Environment(jinja2.Environment):
+    """A Jinja environment where template names starting with `./` or `../` are
+    relative to the including (or extending) template."""
+
+    def join_path(self, template: str, parent: str) -> str:
+        if template.startswith(("./", "../")):
+            return posixpath.normpath(
+                posixpath.join(posixpath.dirname(parent), template)
+            )
+        return template
+
+
 def default_environment(
     search_paths: Sequence[str | os.PathLike[str]] = (),
     extensions: Sequence[Extension] = (),
@@ -69,6 +86,16 @@ def default_environment(
     )
 
 
+@dataclass(frozen=True)
+class RenderedFile:
+    """A rendered template, with paths relative to the root (`/` separators)."""
+
+    source: str
+    target: str
+    content: str
+
+
+@dataclass(frozen=True)
 class Renderer:
     """Render the Jinja templates of a directory tree, without writing anything.
 
@@ -82,6 +109,26 @@ class Renderer:
         generated_comment: The two lines of the `JINJA_TREE_STYLE*_GENERATED_COMMENT`
             variables, as Jinja templates (see the configuration documentation).
     """
+
+    root: Path
+    environment: jinja2.Environment = field(default_factory=default_environment)
+    generated_comment: tuple[str, str] = DEFAULT_GENERATED_COMMENT
+
+    def __post_init__(self):
+        object.__setattr__(self, "root", Path(os.path.abspath(self.root)))
+
+    @cached_property
+    def _environment(self) -> jinja2.Environment:
+        loaders: list[jinja2.BaseLoader] = [
+            jinja2.FileSystemLoader(self.root, followlinks=True)
+        ]
+        if self.environment.loader is not None:
+            loaders.append(self.environment.loader)
+        return self.environment.overlay(loader=jinja2.ChoiceLoader(loaders))
+
+    @cached_property
+    def _comment_templates(self) -> tuple[jinja2.Template, ...]:
+        return tuple(jinja2.Template(x) for x in self.generated_comment)
 
     def iter_templates(
         self,
@@ -122,6 +169,30 @@ class Renderer:
                 source = (relative_dir / filename).as_posix()
                 yield source, source[: -max(matching)]
 
+    def render_tree(
+        self,
+        context: Mapping[str, Any],
+        *,
+        suffixes: Sequence[str] = DEFAULT_SUFFIXES,
+        ignore_filenames: Iterable[str] = DEFAULT_IGNORE_FILENAMES,
+        ignore_dirnames: Iterable[str] = DEFAULT_IGNORE_DIRNAMES,
+    ) -> Iterator[RenderedFile]:
+        """Render the templates listed by `iter_templates`, in the same order."""
+        for source, target in self.iter_templates(
+            suffixes=suffixes,
+            ignore_filenames=ignore_filenames,
+            ignore_dirnames=ignore_dirnames,
+        ):
+            yield RenderedFile(source, target, self.render_file(source, context))
+
+    def render_file(
+        self, path: str | os.PathLike[str], context: Mapping[str, Any]
+    ) -> str:
+        """Render a template of the tree, given by its path relative to the root."""
+        name = Path(path).as_posix()
+        template = self._environment.get_template(name)
+        return self._render(template, context, str(self.root.joinpath(name)))
+
     def render_string(self, content: str, context: Mapping[str, Any]) -> str:
         """Render a template given as a string (includes are searched as usual)."""
         return self._render(self._environment.from_string(content), context, None)
@@ -132,6 +203,10 @@ class Renderer:
         context: Mapping[str, Any],
         absolute_path: str | None,
     ) -> str:
+        for extension in self.environment.extensions.values():
+            reset = getattr(extension, "reset_render_state", None)
+            if reset is not None:
+                reset()
         return template.render(
             {
                 **context,

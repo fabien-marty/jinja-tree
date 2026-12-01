@@ -65,3 +65,8 @@ class CounterExtension(Extension):
         environment.globals["counter_value"] = lambda name: counter_value(
             environment, name
         )
+
+    def reset_render_state(self):
+        """Restart the counters (jinja-tree calls it before each render)."""
+        setattr(self.environment, "_counter_values", {})
+        setattr(self.environment, "_counter_named_values", {})
